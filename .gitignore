@@ -1,0 +1,18 @@
+# Recordings: never commit these (they are huge)
+*.bag
+*.db3
+*.db3-shm
+*.db3-wal
+*.mcap
+*.zst
+bags/
+rosbag2_*/
+metadata.yaml
+
+# Logs / editor junk
+log/
+*.log
+.vscode/
+.idea/
+*.swp
+.DS_Store
