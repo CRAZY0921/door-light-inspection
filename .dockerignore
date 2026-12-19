@@ -1,0 +1,9 @@
+# Only docker/ is copied into the images; keep data out of the build context
+bags/
+frames/
+frames_rejected/
+frames_final/
+*.bag
+*.db3
+*.mcap
+.git/

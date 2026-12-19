@@ -1,0 +1,4 @@
+# Tuning: smaller learning rate (0.01 -> 0.001). Everything else = s_ft.
+base: _base.yaml
+train_args:
+  lr0: 0.001

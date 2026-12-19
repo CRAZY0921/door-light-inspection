@@ -1,0 +1,4 @@
+# (b) model size: yolov8m fine-tune. Compare with n_ft and s_ft.
+# Falls back to batch 8 automatically if batch 16 does not fit (oom_fallback_batch).
+base: _base.yaml
+model: yolov8m.pt

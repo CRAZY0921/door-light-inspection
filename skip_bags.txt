@@ -1,0 +1,5 @@
+# Bags that ./extract_frames.sh must NOT extract (one name per line).
+# Bags whose name contains "test" are always skipped; no need to list them here.
+
+# Camera setup test on 12/15: mostly a face close-up, no doors/corridor.
+3F_1215_run01

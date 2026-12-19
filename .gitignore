@@ -16,3 +16,15 @@ log/
 .idea/
 *.swp
 .DS_Store
+
+# Extracted training frames (regenerate with ./extract_frames.sh)
+frames/
+frames_rejected/
+frames_final/
+
+# Training: results, datasets, weights, caches
+runs/
+datasets/
+*.pt
+.cache/
+__pycache__/

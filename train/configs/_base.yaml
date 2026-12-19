@@ -1,0 +1,32 @@
+# Shared settings. Every experiment file starts with `base: _base.yaml` and only
+# lists what it changes. Run name = file name (runs/<file name>/).
+#
+# >>> To switch to the real dataset, change `data` HERE ONLY, e.g.
+#     data: datasets/doors/data.yaml      (path relative to the repo)
+data: coco8.yaml
+
+model: yolov8s.pt          # *.pt = start from COCO weights (fine-tune); *.yaml = from scratch
+pretrained: true
+
+# Fraction of the TRAIN split to use (val is never changed).
+#   per_bag:    take this fraction of every bag's frames, evenly spread in time
+#   whole_bags: take this fraction of the bags, all their frames (fewer scenes)
+# Bag = file name without the trailing _<timestamp> (e.g. 2F_1216rrun05_1797403747771.jpg).
+train_fraction: 1.0
+subset_mode: per_bag
+
+# If a run runs out of GPU memory, it restarts from epoch 1 with this batch size
+# (nbs 64 keeps the effective batch the same). The batch actually used is in metrics.json.
+oom_fallback_batch: 8
+
+train_args:                # passed to Ultralytics model.train()
+  epochs: 100
+  patience: 20
+  imgsz: 640
+  batch: 16
+  nbs: 64                  # nominal batch: gradients are accumulated to 64, so batch 8 and 16 stay comparable
+  seed: 0
+  deterministic: true
+  optimizer: SGD           # explicit: optimizer=auto would ignore lr0 on small datasets
+  lr0: 0.01
+  workers: 8

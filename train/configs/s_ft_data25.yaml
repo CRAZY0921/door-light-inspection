@@ -1,0 +1,3 @@
+# (c) data amount: yolov8s fine-tune on 25% of the train frames (per bag). Val unchanged.
+base: _base.yaml
+train_fraction: 0.25

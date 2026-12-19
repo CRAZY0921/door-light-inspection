@@ -8,6 +8,7 @@ BAG_DIR="${BAG_DIR:-$PROJECT_DIR/bags}"
 DEFAULT_FPS=15
 PREVIEW_CONTAINER=rs_preview
 RECORD_CONTAINER=rs_record
+PLAY_CONTAINER=rs_play
 
 die()  { echo "[錯誤 / ERROR] $*" >&2; exit 1; }
 warn() { echo "[警告 / WARNING] $*" >&2; }
@@ -59,15 +60,23 @@ setup_x() {
         || warn "xhost 失敗，視窗可能打不開 / xhost failed, windows may not open."
 }
 
-# Common `docker run` options: USB access, GUI, bag folder.
+# GUI options (rqt windows on the host screen). Call setup_x first.
+gui_args() {
+    GUI_ARGS=(
+        -e DISPLAY="$DISPLAY"
+        -e QT_X11_NO_MITSHM=1
+        -v /tmp/.X11-unix:/tmp/.X11-unix
+    )
+}
+
+# Common `docker run` options for the camera: USB access, GUI, bag folder.
 docker_run_args() {
+    gui_args
     DOCKER_ARGS=(
         --rm -it --init
         --privileged
         -v /dev:/dev
-        -e DISPLAY="$DISPLAY"
-        -e QT_X11_NO_MITSHM=1
-        -v /tmp/.X11-unix:/tmp/.X11-unix
+        "${GUI_ARGS[@]}"
         -v "$BAG_DIR":/bags
         -e HOST_BAG_DIR="$BAG_DIR"
         -e HOST_UID="$(id -u)"
