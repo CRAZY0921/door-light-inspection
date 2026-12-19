@@ -30,3 +30,4 @@ datasets/
 .cache/
 __pycache__/
 label_check/
+error_check/

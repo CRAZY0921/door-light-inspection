@@ -185,8 +185,10 @@ def evaluate(save_dir: Path, data_yaml: str, imgsz: int, device: str, split: str
     model = YOLO(save_dir / "weights" / "best.pt")
     maps = group_maps(check_det_dataset(data_yaml)["names"])
     validator = make_grouped_validator(maps) if maps else None
+    # workers=0: images are loaded in this process. Avoids a dataloader-worker deadlock
+    # seen once in evaluate.py; with batch 1 on a few hundred images it costs seconds.
     r = model.val(validator=validator, data=data_yaml, split=split, imgsz=imgsz, batch=1, device=device,
-                  project=str(save_dir), name="eval" if split == "val" else f"eval_{split}",
+                  workers=0, project=str(save_dir), name="eval" if split == "val" else f"eval_{split}",
                   exist_ok=True, plots=False, verbose=False)
     names = r.names
     per_class = []
@@ -199,6 +201,23 @@ def evaluate(save_dir: Path, data_yaml: str, imgsz: int, device: str, split: str
             "precision": float(r.box.mp), "recall": float(r.box.mr),
             "per_class": per_class, "speed_ms": speed,
             "ms_per_img": sum(speed.values())}
+
+
+def evaluate_splits(save_dir: Path, data_yaml: str, imgsz: int, device: str, name: str):
+    """best.pt on val, then on test if the data yaml has one. Returns (val metrics, test or None).
+
+    Test is evaluation only: called after training, once best.pt was chosen on val.
+    Also used by evaluate.py to fill in runs trained with an older version.
+    """
+    from ultralytics.data.utils import check_det_dataset
+    print(f"[EVAL] {name}: best.pt on val (batch 1)")
+    m = evaluate(save_dir, data_yaml, imgsz, device)
+    test = None
+    if check_det_dataset(data_yaml).get("test"):
+        print(f"[EVAL] {name}: best.pt on test (batch 1, evaluation only)")
+        t = evaluate(save_dir, data_yaml, imgsz, device, split="test")
+        test = {k: t[k] for k in ("map50", "map50_95", "precision", "recall", "per_class", "grouped")}
+    return m, test
 
 
 # ---------------------------------------------------------------- main
@@ -282,16 +301,7 @@ def main():
     res.columns = [c.strip() for c in res.columns]
     best_row = res.loc[res["metrics/mAP50-95(B)"].idxmax()]
 
-    print(f"[EVAL] {name}: best.pt on val (batch 1)")
-    imgsz = int(targs.get("imgsz", 640))
-    m = evaluate(save_dir, data, imgsz, a.device)
-    # Test split: evaluation only, after training and after best.pt was chosen on val.
-    from ultralytics.data.utils import check_det_dataset
-    test = None
-    if check_det_dataset(data).get("test"):
-        print(f"[EVAL] {name}: best.pt on test (batch 1, evaluation only)")
-        t = evaluate(save_dir, data, imgsz, a.device, split="test")
-        test = {k: t[k] for k in ("map50", "map50_95", "precision", "recall", "per_class", "grouped")}
+    m, test = evaluate_splits(save_dir, data, int(targs.get("imgsz", 640)), a.device, name)
 
     import torch
     metrics = {
