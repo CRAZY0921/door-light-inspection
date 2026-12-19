@@ -318,7 +318,7 @@ train/summarize.sh
 ```
 
 會產生 / Produces:
-- `runs/summary.csv`、`runs/summary.md`：每個實驗一列，mAP@0.5、mAP@0.5:0.95、各類 precision / recall / F1、ms/張。 / one row per experiment: mAP@0.5, mAP@0.5:0.95, per-class precision / recall / F1, ms per image.
+- `runs/summary.csv`、`runs/summary.md`：每個實驗一列，valid 和 test 各一組：mAP@0.5、mAP@0.5:0.95、各類 precision / recall / F1，以及門（open/closed）和燈（on/off）拆開的 precision / recall；另有 ms/張。best.pt 只依 valid 挑選，test（1F）只在訓練完評估一次，不參與訓練。 / one row per experiment, with one set of numbers for valid and one for test: mAP@0.5, mAP@0.5:0.95, per-class precision / recall / F1, and precision / recall for the door (open/closed) and the light (on/off) scored separately; plus ms per image. best.pt is chosen on valid only; test (1F) is evaluated once after training and never used for training.
 - `runs/curves_loss.png`、`runs/curves_map.png`：loss 和 mAP 曲線，分成 (a) 預訓練 vs 從零、(b) 模型大小、(c) 資料量、(d) 調參四組，每組都畫基準線方便比較。 / loss and mAP curves in four groups ((a) pretrained vs scratch, (b) model size, (c) data amount, (d) tuning), each with the baseline for reference.
 
 只跑一個實驗 / Run a single experiment: `train/train.sh train/configs/s_ft.yaml`（`--force` 從頭重跑 / start over）.

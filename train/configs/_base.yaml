@@ -1,9 +1,11 @@
 # Shared settings. Every experiment file starts with `base: _base.yaml` and only
 # lists what it changes. Run name = file name (runs/<file name>/).
 #
-# >>> To switch to the real dataset, change `data` HERE ONLY, e.g.
-#     data: datasets/doors/data.yaml      (path relative to the repo)
-data: coco8.yaml
+# >>> To switch datasets, change `data` HERE ONLY (path relative to the repo;
+#     coco8.yaml = Ultralytics' tiny built-in set, for pipeline tests).
+#     door_light: 4 classes door_{open,closed}_light_{off,on}; train/valid split by
+#     recording run, test = 1F (made by train/make_door_light.py).
+data: datasets/door_light/data.yaml
 
 model: yolov8s.pt          # *.pt = start from COCO weights (fine-tune); *.yaml = from scratch
 pretrained: true

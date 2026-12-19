@@ -29,3 +29,4 @@ datasets/
 *.pt
 .cache/
 __pycache__/
+label_check/
