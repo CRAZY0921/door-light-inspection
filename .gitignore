@@ -21,6 +21,7 @@ log/
 frames/
 frames_rejected/
 frames_final/
+frames_test/
 
 # Training: results, datasets, weights, caches
 runs/

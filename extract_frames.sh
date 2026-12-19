@@ -4,10 +4,12 @@
 #   - slots whose sharpest frame has Laplacian variance < BLUR are skipped
 #   - bags whose name contains "test" (test set, e.g. 5F_test_run01) and bags
 #     listed in skip_bags.txt are NOT extracted
-#   - file names: <bag>_<stamp_ms>.jpg; frames/index.csv and frames/summary.csv
-# Usage: ./extract_frames.sh [--interval 1] [--blur 20]
-# Re-running replaces the contents of frames/.
+#   - file names: <bag>_<stamp_ms>.jpg; <out>/index.csv and <out>/summary.csv
+# Usage: ./extract_frames.sh [--interval 1] [--blur 20] [--out frames]
+# Re-running replaces the .jpg/.csv files in the output folder (default frames/)
+# and touches no other folder.
 set -euo pipefail
+CALLER_DIR="$PWD"
 cd "$(dirname "$0")"
 source scripts/lib.sh
 
@@ -18,6 +20,8 @@ while [ $# -gt 0 ]; do
     case "$1" in
         --interval) INTERVAL="${2:?}"; shift ;;
         --blur)     BLUR="${2:?}"; shift ;;
+        --out)      FRAMES_DIR="${2:?--out needs a folder}"
+                    [[ "$FRAMES_DIR" = /* ]] || FRAMES_DIR="$CALLER_DIR/$FRAMES_DIR"; shift ;;
         -h|--help)  sed -n '2,10p' "$0"; exit 0 ;;
         *) die "Unknown option: $1 (see ./extract_frames.sh --help)" ;;
     esac
@@ -45,11 +49,10 @@ done
 require_docker
 require_image
 mkdir -p "$FRAMES_DIR"
+FRAMES_DIR="$(cd "$FRAMES_DIR" && pwd)"
+# Clear only the output folder (top level); frames_rejected/ and frames_final/
+# from an older ./filter_frames.sh run are left alone.
 find "$FRAMES_DIR" -maxdepth 1 \( -name '*.jpg' -o -name 'index.csv' -o -name 'summary.csv' \) -delete
-# Results of filter_frames.sh belong to the old frames: clear them too.
-for d in "$PROJECT_DIR/frames_rejected" "$PROJECT_DIR/frames_final"; do
-    [ -d "$d" ] && find "$d" -maxdepth 1 \( -name '*.jpg' -o -name '*.csv' \) -delete
-done
 
 echo "[INFO] ${#BAGS[@]} bags -> $FRAMES_DIR  (interval ${INTERVAL}s, blur < ${BLUR} skipped)"
 # Runs as the host user, so every output file belongs to you, not root.

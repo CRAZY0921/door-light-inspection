@@ -7,8 +7,9 @@ Runs inside the GPU image (see filter_frames.sh). Steps:
   3. About --bg-ratio of the rejected frames (random, fixed --seed) are moved
      back to frames/ as background images.
   4. From frames/ (detected + background), pick about --target frames:
-     each bag gets a share proportional to its frame count, and inside a bag
-     the frames are spread evenly over time. Copies go to frames_final/.
+     each bag gets a share proportional to its frame count (or the same share
+     with --equal), and inside a bag the frames are spread evenly over time.
+     Copies go to frames_final/.
   5. index.csv gets: detected_classes, max_conf, detections, status, final.
 """
 import argparse
@@ -61,6 +62,20 @@ def allocate(counts, target):
     return q
 
 
+def allocate_equal(counts, target):
+    """Same share for every bag; a bag with too few frames gives its rest to the others."""
+    q = {b: 0 for b in counts}
+    left = min(target, sum(counts.values()))
+    while left > 0:
+        open_bags = sorted((b for b in counts if q[b] < counts[b]), key=lambda b: counts[b] - q[b])
+        for i, b in enumerate(open_bags):
+            share = -(-left // (len(open_bags) - i))  # ceil: spread the remainder
+            add = min(share, counts[b] - q[b])
+            q[b] += add
+            left -= add
+    return q
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--frames", default="/work/frames")
@@ -74,6 +89,8 @@ def main():
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--device", default="0")
     ap.add_argument("--samples", type=int, default=10)
+    ap.add_argument("--equal", action="store_true",
+                    help="same number of final frames per bag instead of proportional")
     a = ap.parse_args()
 
     index_path = os.path.join(a.frames, "index.csv")
@@ -117,7 +134,7 @@ def main():
         r["final"] = "0"
         if r["status"] != "rejected":
             pool[r["bag"]].append(r)
-    quota = allocate({b: len(v) for b, v in pool.items()}, a.target)
+    quota = (allocate_equal if a.equal else allocate)({b: len(v) for b, v in pool.items()}, a.target)
     os.makedirs(a.final, exist_ok=True)
     for b, items in pool.items():
         items.sort(key=lambda r: float(r["t_from_start_s"]))
