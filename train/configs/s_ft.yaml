@@ -1,0 +1,4 @@
+# BASELINE (shared by every comparison): yolov8s, COCO-pretrained, 100% data, 640.
+# Train it ONCE (machine A). When it finishes, best.pt is copied here:
+base: _base.yaml
+export_best_to: models/baseline_best.pt

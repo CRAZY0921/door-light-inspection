@@ -1,0 +1,5 @@
+# Tuning: larger input 960 (small/far doors and lights). Everything else = s_ft.
+# Falls back to batch 8 automatically if batch 16 does not fit (oom_fallback_batch).
+base: _base.yaml
+train_args:
+  imgsz: 960

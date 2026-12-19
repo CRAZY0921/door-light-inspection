@@ -18,6 +18,7 @@ Records **color video** and **depth aligned to color** from an Intel RealSense D
 ./record.sh 3F_1215_run03      # 錄影，Ctrl+C 停止 / record, Ctrl+C to stop
 ./view.sh                      # （另一個終端機）錄影時看畫面 / (second terminal) watch while recording
 ./bag_info.sh 3F_1215_run03    # 檢查錄好的檔案 / check the recording
+./play.sh 3F_1215_run03        # 播放錄好的影片（不用相機）/ play it back (no camera needed)
 ```
 
 錄影檔存在專案資料夾裡的 / Recordings are saved in the project folder: **`bags/<檔名 name>/`**（例如 / e.g. `~/DL_FNAL/bags/3F_1215_run03/`）。第一次錄影時會自動建立 `bags/` 資料夾。 / The `bags/` folder is created automatically the first time.
@@ -172,7 +173,30 @@ About **1.4 GB per minute** at 15 FPS, **2.8 GB** at 30 FPS. Check free disk spa
 
 ---
 
-## 8. 常見錯誤 / Common problems
+## 8. 播放錄影 / Play back a recording
+
+播放 **不需要相機**，也可以在 preview 或錄影進行中同時播放，不會互相干擾。
+
+Playback **does not need the camera**, and can run while a preview or recording is going on without interfering.
+
+```bash
+./play.sh                              # 列出可以播放的錄影（長度、大小）/ list playable recordings (length, size)
+./play.sh 3F_1215_run03                # 播放一次 / play once
+./play.sh 3F_1215_run03 --loop         # 循環播放 / repeat forever
+./play.sh 3F_1215_run03 --rate 0.5     # 半速（2 = 兩倍速）/ half speed (2 = double speed)
+./play.sh 3F_1215_run03 --loop --rate 0.5
+```
+
+- 會跳出 **兩個視窗**：彩色和對齊深度，跟 preview 一樣。深度全黑時勾選 **Dynamic range**。
+  **Two windows** open, color and aligned depth, like preview. Tick **Dynamic range** if depth looks black.
+- 在終端機按 **空白鍵** 暫停／繼續。 / Press **Space** in the terminal to pause/resume.
+- 播完會自動關閉。要提早結束：按 **`Ctrl+C`**，或關掉兩個視窗。
+  It closes by itself when finished. To stop early: press **`Ctrl+C`**, or close both windows.
+- 播放不會修改錄影檔。 / Playback never changes the recording.
+
+---
+
+## 9. 常見錯誤 / Common problems
 
 | 看到的訊息 / What you see | 原因與解法 / Cause and fix |
 |---|---|
@@ -187,10 +211,117 @@ About **1.4 GB per minute** at 15 FPS, **2.8 GB** at 30 FPS. Check free disk spa
 | `已經存在` / `already exists` | 錄影名字重複，換一個名字。 / Name already used; pick another. |
 | `Permission denied: ./record.sh` | 執行 `chmod +x *.sh` 一次。 / Run `chmod +x *.sh` once. |
 | 深度畫面全黑 / Depth view is black | 勾選 **Dynamic range**。 / Tick **Dynamic range**. |
+| `缺 metadata.yaml` / `Not playable (no metadata.yaml)` | 那次錄影沒有正常結束（例如直接關掉終端機），無法用 `./play.sh` 播放。下次錄影請按 `Ctrl+C` 並等到 `Done`。 / That recording did not finish properly (e.g. the terminal was closed), so it cannot be played. Next time press `Ctrl+C` and wait for `Done`. |
+| `已經有一個播放視窗開著` / `A playback is already open` | 先在原本的播放終端機按 `Ctrl+C`。 / Press `Ctrl+C` in the terminal that is already playing. |
+| `image 是舊的` / `Image is out of date` | 專案更新過，執行 `./build.sh` 一次。 / The project was updated; run `./build.sh` once. |
 | 錄影 Count 比預期少很多 / Far fewer frames than expected | 可能是 USB 2 或硬碟太慢。執行 `./check_camera.sh`，改用 15 FPS。 / Probably USB 2 or a slow disk. Run `./check_camera.sh`, use 15 FPS. |
 
 還是不行？把終端機上的訊息整段複製，連同 `./check_camera.sh` 的結果一起傳給負責的工程師。
 Still stuck? Copy the whole terminal output, plus the output of `./check_camera.sh`, and send it to the engineer in charge.
+
+---
+
+## 10. 模型訓練（YOLOv8）/ Model training (YOLOv8)
+
+訓練用另一個 Docker 環境（跟錄影分開），在 GPU 上跑。實驗平均分給兩台電腦：**A 機** 和 **B 機** 各跑自己那一份。
+
+Training uses a separate Docker environment (not the recording one) and runs on the GPU. The experiments are split between two computers: **machine A** and **machine B** each run their own share.
+
+### 實驗清單 / Experiments
+
+| 設定檔 / Config (`train/configs/`) | 內容 / What | 機器 / Machine |
+|---|---|---|
+| `s_ft.yaml` | **基準 / baseline**：yolov8s fine-tune，100% 資料 / data。跑完 `best.pt` 複製到 / copied to `models/baseline_best.pt` | A |
+| `m_ft.yaml` | yolov8m fine-tune | A |
+| `n_ft.yaml` | yolov8n fine-tune | A |
+| `s_ft_lr_low.yaml` | 學習率調小 / smaller learning rate (0.01 → 0.001) | A |
+| `s_scratch.yaml` | yolov8s 從零訓練 / from scratch | B |
+| `s_ft_data25.yaml` | 25% 訓練資料（每個 bag 各取 25%，val 不變）/ 25% of train data (per bag, val unchanged) | B |
+| `s_ft_data50.yaml` | 50% 訓練資料 / 50% of train data | B |
+| `s_ft_img960.yaml` | imgsz 960 | B |
+| `s_ft_aug_strong.yaml` | 加強資料增強 / stronger augmentation | B |
+
+所有實驗：seed 0、epochs 100、patience 20、imgsz 640（img960 除外）。共用設定都在 [train/configs/_base.yaml](train/configs/_base.yaml)；GPU 記憶體不夠時會自動改用 batch 8 從頭重跑。
+
+All experiments: seed 0, 100 epochs, patience 20, imgsz 640 (except img960). Shared settings are in [train/configs/_base.yaml](train/configs/_base.yaml); if the GPU runs out of memory, the run restarts automatically with batch 8.
+
+**換成真正的資料集 / Switch to the real dataset:** 只改 `_base.yaml` 的 `data:` 一行（例如 `datasets/doors/data.yaml`），所有實驗就會一起換。目前是 Ultralytics 內建的 `coco8`，只是測試用。
+Change only the `data:` line in `_base.yaml` (e.g. `datasets/doors/data.yaml`); every experiment follows. It is currently the built-in `coco8`, for testing only.
+
+### 第一次在一台電腦上準備 / First-time setup on a computer
+
+需要 NVIDIA 顯卡、NVIDIA 驅動、Docker（見第 1 步），以及 **NVIDIA Container Toolkit**（讓 Docker 用 GPU）。
+Needs an NVIDIA GPU, the NVIDIA driver, Docker (step 1), and the **NVIDIA Container Toolkit** (lets Docker use the GPU).
+
+```bash
+# 安裝 NVIDIA Container Toolkit（只需一次）/ install NVIDIA Container Toolkit (once)
+curl -fsSL https://nvidia.github.io/libnvidia-container/gpgkey | sudo gpg --dearmor -o /usr/share/keyrings/nvidia-container-toolkit-keyring.gpg
+curl -s -L https://nvidia.github.io/libnvidia-container/stable/deb/nvidia-container-toolkit.list \
+  | sed 's#deb https://#deb [signed-by=/usr/share/keyrings/nvidia-container-toolkit-keyring.gpg] https://#g' \
+  | sudo tee /etc/apt/sources.list.d/nvidia-container-toolkit.list
+sudo apt-get update && sudo apt-get install -y nvidia-container-toolkit
+sudo nvidia-ctk runtime configure --runtime=docker
+sudo systemctl restart docker
+```
+
+取得程式（第一次用 clone，之後用 pull）並建立訓練環境 / Get the code (clone the first time, pull afterwards) and build:
+
+```bash
+git clone git@github.com:CRAZY0921/door-light-inspection.git DL_FNAL   # 第一次 / first time
+cd DL_FNAL
+git pull                       # 之後每次開始前 / before every session afterwards
+train/build.sh                 # 檢查 GPU 和 Toolkit，建 image / checks GPU + Toolkit, builds the image
+train/smoke_test.sh            # （建議）每個設定跑 1 epoch 確認能跑 / (recommended) 1 epoch per config
+```
+
+`build.sh` 若顯示沒有 NVIDIA Container Toolkit 或 Docker 沒設定 NVIDIA runtime，照上面的指令安裝後再跑一次。
+If `build.sh` reports a missing Toolkit or Docker not configured for NVIDIA, run the commands above and try again.
+
+資料集不在 git 裡（太大），要另外複製到每台電腦的 `datasets/`。
+The dataset is not in git (too large): copy it into `datasets/` on each computer.
+
+### 用 tmux 在背景跑自己那一份 / Run your share in the background with tmux
+
+訓練要跑好幾個小時。用 **tmux**，就算關掉終端機或 SSH 斷線，訓練也會繼續。
+Training takes hours. With **tmux** it keeps running even if you close the terminal or SSH disconnects.
+
+```bash
+sudo apt install -y tmux       # 只需一次 / once
+tmux new -s train              # 開一個叫 train 的 tmux 視窗 / open a tmux session named "train"
+cd ~/DL_FNAL
+train/run_machine_A.sh         # A 機 / machine A
+# 或 / or
+train/run_machine_B.sh         # B 機 / machine B
+```
+
+- **離開但不中斷 / Leave it running:** 先按 `Ctrl+B`，放開，再按 `D`。 / Press `Ctrl+B`, release, then press `D`.
+- **回來看進度 / Come back to check:** `tmux attach -t train`
+- **看有沒有在跑 / Is it running?** `tmux ls`
+
+實驗會依序跑；某個實驗失敗不會擋住下一個，最後會列出每個的 OK / FAILED。每個實驗的完整紀錄在 `runs/logs/<實驗名稱>.log`。
+Experiments run in order; one failing does not stop the next, and an OK / FAILED list is printed at the end. Full logs: `runs/logs/<experiment>.log`.
+
+**中斷了怎麼辦 / If it was interrupted** (停電、重開機 / power cut, reboot)：再執行一次同一個 `run_machine_X.sh`。已完成的實驗會跳過，做到一半的會從最後一個 epoch 接著跑。
+Run the same `run_machine_X.sh` again. Finished experiments are skipped; a half-done one resumes from its last epoch.
+
+### 結果與比較 / Results and comparison
+
+每個實驗的結果在 `runs/<實驗名稱>/`：`weights/best.pt`、`results.csv`（每個 epoch）、`metrics.json`（最終評估）。
+Each experiment's results are in `runs/<experiment>/`: `weights/best.pt`, `results.csv` (per epoch), `metrics.json` (final evaluation).
+
+兩台都跑完後，把 B 機的 `runs/` 複製到 A 機（`runs/` 不在 git 裡），再彙整：
+When both are done, copy machine B's `runs/` to machine A (`runs/` is not in git), then summarize:
+
+```bash
+rsync -av <B機使用者@B機IP>:~/DL_FNAL/runs/ runs/     # 或用隨身碟複製 / or copy with a USB drive
+train/summarize.sh
+```
+
+會產生 / Produces:
+- `runs/summary.csv`、`runs/summary.md`：每個實驗一列，mAP@0.5、mAP@0.5:0.95、各類 precision / recall / F1、ms/張。 / one row per experiment: mAP@0.5, mAP@0.5:0.95, per-class precision / recall / F1, ms per image.
+- `runs/curves_loss.png`、`runs/curves_map.png`：loss 和 mAP 曲線，分成 (a) 預訓練 vs 從零、(b) 模型大小、(c) 資料量、(d) 調參四組，每組都畫基準線方便比較。 / loss and mAP curves in four groups ((a) pretrained vs scratch, (b) model size, (c) data amount, (d) tuning), each with the baseline for reference.
+
+只跑一個實驗 / Run a single experiment: `train/train.sh train/configs/s_ft.yaml`（`--force` 從頭重跑 / start over）.
 
 ---
 
@@ -199,7 +330,8 @@ Still stuck? Copy the whole terminal output, plus the output of `./check_camera.
 - Image: `ros:humble-ros-base` + `ros-humble-realsense2-camera`, `ros-humble-rqt-image-view`, `ros-humble-rosbag2-storage-mcap` (see [Dockerfile](Dockerfile)).
 - Camera launch: `rs_launch.py` with `align_depth.enable:=true enable_sync:=true`, color and depth at `640x480x<FPS>`, infra and pointcloud off ([docker/common.sh](docker/common.sh)).
 - Containers run with `--privileged -v /dev:/dev`, X11 via `xhost +local:docker`, `-e DISPLAY`, `-v /tmp/.X11-unix:/tmp/.X11-unix`, and the project's `bags/` folder mounted at `/bags`. The path is computed from where the scripts are ([scripts/lib.sh](scripts/lib.sh)), so the project can be cloned anywhere; the folder is created if missing.
-- Container names: `rs_preview`, `rs_record`. `view.sh` runs `docker exec` into `rs_record`.
+- Container names: `rs_preview`, `rs_record`, `rs_play`. `view.sh` runs `docker exec` into `rs_record`.
+- `play.sh` runs `ros2 bag play` (`--loop`, `--rate`) with two `rqt_image_view` windows, without `--privileged` or `/dev`, with `bags/` mounted read-only, and with `--network none` + `ROS_LOCALHOST_ONLY=1` so played-back topics cannot reach a preview or recording running at the same time. The container exits when playback ends, on Ctrl+C, or when both windows are closed.
 - On Ctrl+C, `ros2 bag record` stops first, then the camera; bag files are `chown`ed to the host user.
 - Environment overrides: `FPS=30`, `STORAGE=sqlite3` (writes `.db3` instead of `.mcap`), `BAG_DIR=/mnt/ssd/bags` (to record somewhere other than the project's `bags/`), `IMAGE_NAME=...`.
 - `.gitignore` excludes `*.bag`, `*.db3`, `*.mcap`, the `bags/` folder, and other recording files, so recordings are never pushed by accident.

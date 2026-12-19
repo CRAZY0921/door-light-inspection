@@ -1,0 +1,4 @@
+# (a) yolov8s from scratch (no pretrained weights). Compare with s_ft.
+base: _base.yaml
+model: yolov8s.yaml
+pretrained: false

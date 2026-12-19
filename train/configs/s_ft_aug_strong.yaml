@@ -1,0 +1,10 @@
+# Tuning: stronger augmentation (handheld camera: tilt, scale, lighting). Everything else = s_ft.
+base: _base.yaml
+train_args:
+  degrees: 10.0        # default 0
+  translate: 0.2       # default 0.1
+  scale: 0.7           # default 0.5
+  shear: 2.0           # default 0
+  perspective: 0.0005  # default 0
+  hsv_v: 0.6           # default 0.4 (brightness: lights on/off)
+  mixup: 0.15          # default 0

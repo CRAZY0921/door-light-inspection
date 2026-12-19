@@ -1,0 +1,3 @@
+# (b) model size: yolov8n fine-tune. Compare with s_ft and m_ft.
+base: _base.yaml
+model: yolov8n.pt

@@ -1,0 +1,20 @@
+# GPU image for filter_frames.sh (YOLO-World). Separate from the ROS image.
+# CUDA 12.8 build of PyTorch: needed for RTX 50xx (Blackwell, sm_120).
+FROM pytorch/pytorch:2.7.1-cuda12.8-cudnn9-runtime
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends git libgl1 libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN pip install --no-cache-dir ultralytics "git+https://github.com/ultralytics/CLIP.git"
+
+# Download weights at build time into a world-readable HOME, so the container
+# can run as the host user (--user) with no downloads at runtime.
+ENV HOME=/opt/home YOLO_CONFIG_DIR=/tmp/Ultralytics
+ARG MODEL=yolov8s-worldv2.pt
+RUN mkdir -p /models /opt/home && cd /models \
+    && python -c "from ultralytics import YOLOWorld; m = YOLOWorld('${MODEL}'); m.set_classes(['door'])" \
+    && chmod -R a+rwX /opt/home /models
+
+# CLIP text weights are cached in ./weights/clip relative to this folder
+WORKDIR /models
